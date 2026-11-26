@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Contibem | Escala Inteligente</title>
+<meta name="description" content="Simulador demonstrativo de jornada 5x2, 6x1 e escalas personalizadas.">
+<style>
+:root{font-family:Segoe UI,Arial,sans-serif;color:#193047;background:#f2f5f8}*{box-sizing:border-box}body{margin:0}
+header{background:#112e51;color:white;padding:22px max(18px,calc((100% - 1000px)/2));display:flex;justify-content:space-between;align-items:center;gap:12px}
+.brand{border-left:4px solid #39bcad;padding-left:14px}.brand b{font-size:23px;letter-spacing:1px}header small{opacity:.8}
+main{max-width:1000px;margin:auto;padding:26px 18px 40px}h1{font-size:26px;margin:0 0 8px}h2{font-size:18px;margin:0 0 16px}
+.sub{font-size:14px;line-height:1.6;color:#65778a}
+.panel{background:white;border:1px solid #e0e6ee;border-radius:13px;padding:22px;margin:18px 0;box-shadow:0 3px 15px #1734500a}
+.fields,.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:13px}
+label{display:block;font-size:13px;font-weight:700;margin-bottom:7px}
+input,select{width:100%;border:1px solid #c7d3df;border-radius:8px;padding:10px;font:inherit;color:inherit;background:#fff}
+input:focus,select:focus{outline:2px solid #71bacc}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #ebeff4}
+th{font-size:12px;color:#687c8e}td:first-child{font-weight:650}
+td input[type=checkbox]{width:20px;height:20px}td input[type=time]{min-width:95px}td input[type=number]{min-width:95px}
+.buttons{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+button{background:#117e9c;border:0;border-radius:8px;padding:11px 18px;color:white;font-weight:700;cursor:pointer}button.secondary{background:#e7edf4;color:#1a344c}
+.stat{background:#eaf5f9;border-radius:10px;padding:17px}.stat small{color:#5a7287;display:block}.stat strong{display:block;font-size:27px;margin-top:6px}
+.notice{border-left:4px solid #dca345;background:#fff7e8;padding:14px;border-radius:8px;font-size:14px;line-height:1.55}
+.ok{color:#168264}.attention{color:#af7015}.bad{color:#b92d39}.status{font-weight:700}
+footer{font-size:12px;color:#718297;text-align:center;padding:22px}
+@media(max-width:700px){header{padding:18px}main{padding:20px 12px}.panel{padding:15px}.fields,.stats{grid-template-columns:1fr}h1{font-size:22px}}
+@media print{header,.buttons{display:none}body{background:white}.panel{box-shadow:none;break-inside:avoid}}
+</style>
+</head>
+<body>
+<header><div class="brand"><b>CONTIBEM</b><br><small>ESCALA INTELIGENTE</small></div><small>Simulador de jornadas</small></header>
+<main><h1>Calculadora de escala de trabalho</h1>
+<p class="sub">Monte uma jornada 5x2, 6x1 ou personalizada. Informe entrada, saída e intervalo de cada dia. Os cálculos são demonstrativos e não substituem a análise do Departamento Pessoal.</p>
+<section class="panel"><h2>Configuração</h2><div class="fields">
+<div><label for="modelo">Escala</label><select id="modelo"><option value="5">5x2 — cinco dias</option><option value="6">6x1 — seis dias</option><option value="0">Personalizada</option></select></div>
+<div><label for="referencia">Referência semanal</label><select id="referencia"><option value="44">44 horas</option><option value="42">42 horas (simulação)</option><option value="40">40 horas (simulação)</option></select></div>
+<div><label for="equipe">Equipe ou identificação (opcional)</label><input id="equipe" maxlength="80" placeholder="Ex.: Departamento Pessoal"></div>
+</div></section>
+<section class="panel"><h2>Horários da semana</h2><div class="table-wrap">
+<table><thead><tr><th>Dia</th><th>Trabalha</th><th>Entrada</th><th>Saída</th><th>Intervalo (min)</th><th>Total</th></tr></thead><tbody id="dias"></tbody></table>
+</div><div class="buttons"><button type="button" id="calcular">Calcular</button><button type="button" class="secondary" id="repor">Restaurar exemplo</button><button type="button" class="secondary" id="imprimir">Imprimir</button></div></section>
+<section class="panel" aria-live="polite"><h2>Resultado</h2><div class="stats">
+<div class="stat"><small>Horas na semana</small><strong id="total">—</strong></div>
+<div class="stat"><small>Referência escolhida</small><strong id="meta">44h00</strong></div>
+<div class="stat"><small>Diferença</small><strong id="diferenca">—</strong></div>
+</div><p id="status" class="status"></p><div id="avisos"></div></section>
+<section class="panel"><h2>Observações sobre a legislação</h2><div class="notice">
+A ferramenta não valida integralmente a legislação trabalhista nem as Convenções Coletivas de Trabalho. 40h e 42h são cenários comparativos e não representam, por si, alteração legal vigente. O simulador não considera automaticamente feriados, adicionais, banco de horas, compensações, trabalho noturno, descanso entre jornadas, descanso semanal e particularidades de CCT. Para implantar uma escala real, faça a conferência com o Departamento Pessoal.
+</div></section>
+</main><footer>Contibem • Escala Inteligente • Cálculos executados no navegador, sem envio de dados</footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const dias=['Segunda','Terça','Quarta','Quinta','Sexta','Sábado','Domingo'];
+const formato=m=>Math.floor(Math.abs(m)/60)+'h'+String(Math.round(Math.abs(m)%60)).padStart(2,'0');
+const minutos=s=>{if(!/^\d\d:\d\d$/.test(s||''))return NaN;const [h,m]=s.split(':').map(Number);return h*60+m};
+function montar(){
+  const modelo=+$('modelo').value;
+  $('dias').textContent='';
+  dias.forEach((dia,i)=>{
+    const tr=document.createElement('tr');
+    tr.innerHTML='<td>'+dia+'</td><td><input type="checkbox" class="ativo" aria-label="Trabalhar '+dia+'"></td><td><input type="time" class="entrada" aria-label="Entrada '+dia+'"></td><td><input type="time" class="saida" aria-label="Saída '+dia+'"></td><td><input type="number" class="intervalo" min="0" max="1439" step="5" aria-label="Intervalo '+dia+'"></td><td class="horas">—</td>';
+    $('dias').appendChild(tr);
+    tr.querySelector('.ativo').checked=i<(modelo===6?6:5);
+    tr.querySelector('.entrada').value='08:00';
+    tr.querySelector('.saida').value=modelo===6?(i===5?'12:00':'17:00'):'17:48';
+    tr.querySelector('.intervalo').value=modelo===6&&i===5?'0':'60';
+    tr.querySelectorAll('input').forEach(el=>el.addEventListener('input',calcular));
+  });
+  calcular();
+}
+function calcular(){
+  let total=0,ativos=0,invalidos=false;
+  const avisos=[];
+  [...$('dias').rows].forEach((tr,i)=>{
+    const ativo=tr.querySelector('.ativo').checked;
+    const hora=tr.querySelector('.horas');
+    if(!ativo){hora.textContent='Folga';return;}
+    ativos++;
+    const ini=minutos(tr.querySelector('.entrada').value),fim=minutos(tr.querySelector('.saida').value);
+    const pausa=Number(tr.querySelector('.intervalo').value);
+    const bruto=(fim-ini+1440)%1440;
+    if(!Number.isFinite(ini)||!Number.isFinite(fim)||!Number.isFinite(pausa)||pausa<0||pausa>=bruto||bruto===0){
+      hora.textContent='Inválido';invalidos=true;
+      avisos.push('Revise os horários e o intervalo de '+dias[i]+'.');
+      return;
+    }
+    const liquido=bruto-pausa;
+    total+=liquido;hora.textContent=formato(liquido);
+    if(liquido>480)avisos.push(dias[i]+': jornada líquida acima de 8h; verificar limite e eventual compensação.');
+    if(liquido>360&&pausa<60)avisos.push(dias[i]+': confira as regras de intervalo intrajornada.');
+    if(liquido>240&&liquido<=360&&pausa<15)avisos.push(dias[i]+': confira o intervalo intrajornada aplicável.');
+  });
+  const referencia=+$('referencia').value*60;
+  $('total').textContent=invalidos?'Parcial':formato(total);
+  $('meta').textContent=formato(referencia);
+  $('diferenca').textContent=invalidos?'—':(total>referencia?'+':total<referencia?'−':'')+formato(total-referencia);
+  const status=$('status');
+  status.className='status '+(invalidos?'bad':total>referencia?'attention':'ok');
+  status.textContent=invalidos?'Há horários inválidos. Corrija-os para ver o total.':total===referencia?'A jornada corresponde à referência escolhida.':total>referencia?'A jornada supera a referência escolhida.':'A jornada fica abaixo da referência escolhida.';
+  const modelo=+$('modelo').value;
+  if(modelo&&ativos!==modelo)avisos.push('Número de dias ativos diferente da escala selecionada.');
+  const panel=$('avisos');panel.textContent='';
+  if(avisos.length){const div=document.createElement('div');div.className='notice';const heading=document.createElement('b');heading.textContent='Pontos de atenção:';div.appendChild(heading);const ul=document.createElement('ul');avisos.forEach(a=>{const li=document.createElement('li');li.textContent=a;ul.appendChild(li)});div.appendChild(ul);panel.appendChild(div)}
+  else{const p=document.createElement('p');p.className='sub';p.textContent='Sem alertas de preenchimento. Isso não é uma aprovação jurídica da escala.';panel.appendChild(p)}
+}
+$('modelo').addEventListener('change',montar);
+$('referencia').addEventListener('change',calcular);
+$('calcular').addEventListener('click',calcular);
+$('repor').addEventListener('click',montar);
+$('imprimir').addEventListener('click',()=>window.print());
+montar();
+</script></body></html>
